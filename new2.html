@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pressure Drop Calculator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+        }
+        table {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            border-collapse: collapse;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #536578;
+            color: white;
+        }
+        h1, h2 {
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>Pressure Drop Calculator</h1>
+    <table>
+        <tr>
+            <th>Parameter</th>
+            <th>Value</th>
+        </tr>
+        <tr>
+            <td>Current Temperature (K):</td>
+            <td><input type="number" id="current_temperature"></td>
+        </tr>
+        <tr>
+            <td>Oil Flow Rate (m³/h):</td>
+            <td><input type="number" id="oil_flow_rate"></td>
+        </tr>
+        <tr>
+            <td>Water Flow Rate (m³/h):</td>
+            <td><input type="number" id="water_flow_rate"></td>
+        </tr>
+        <tr>
+            <td>Gas-Oil Ratio (m³/m³):</td>
+            <td><input type="number" id="gas_oil_ratio"></td>
+        </tr>
+        <tr>
+            <td>Gas Specific Gravity:</td>
+            <td><input type="number" id="gas_specific_gravity"></td>
+        </tr>
+        <tr>
+            <td>Oil Gravity (relative to water):</td>
+            <td><input type="number" id="oil_gravity"></td>
+        </tr>
+        <tr>
+            <td>Water Gravity (relative to water):</td>
+            <td><input type="number" id="water_gravity"></td>
+        </tr>
+        <tr>
+            <td>Pipe Diameter (mm):</td>
+            <td><input type="number" id="pipe_diameter"></td>
+        </tr>
+        <tr>
+            <td>Flow Angle (degrees):</td>
+            <td><input type="number" id="flow_angle"></td>
+        </tr>
+        <tr>    
+            <td>Pipe Length (m):</td>
+            <td><input type="number" id="pipe_length"></td>
+        </tr>
+        <tr>
+            <td>Oil Viscosity (Pa.s):</td>
+            <td><input type="number" id="oil_viscosity"></td>
+        </tr>
+        <tr>
+            <td>Roughness (m):</td>
+            <td><input type="number" id="roughness"></td>
+        </tr>
+    </table>
+    <div style="text-align: center; margin-top: 20px;">
+        <button onclick="calculateAll()">Calculate</button>
+    </div>
+    <div class="output" id="output"></div>
+
+    <script>
+        function getUserInput(id) {
+            return parseFloat(document.getElementById(id).value);
+        }
+
+        function calculateReynoldsNumber(density, velocity, diameter, viscosity) {
+            return (density * velocity * diameter) / viscosity;
+        }
+
+        function calculateFrictionFactor(reynoldsNumber, roughness, diameter) {
+            if (reynoldsNumber < 2300) {
+                return 64 / reynoldsNumber;
+            } else {
+                return 0.25 / (Math.log10((roughness / (3.7 * diameter)) + (5.74 / (Math.pow(reynoldsNumber, 0.9))))) ** 2;
+            }
+        }
+
+        function calculateAll() {
+            const current_temperature = getUserInput('current_temperature');
+            const oil_flow_rate = getUserInput('oil_flow_rate');
+            const water_flow_rate = getUserInput('water_flow_rate');
+            const gas_oil_ratio = getUserInput('gas_oil_ratio');
+            const gas_specific_gravity = getUserInput('gas_specific_gravity');
+            const oil_gravity = getUserInput('oil_gravity');
+            const water_gravity = getUserInput('water_gravity');
+            const pipe_diameter = getUserInput('pipe_diameter');
+            const flow_angle = getUserInput('flow_angle');
+            const pipe_length = getUserInput('pipe_length');
+            const oil_viscosity = getUserInput('oil_viscosity');
+            const roughness = getUserInput('roughness');
+
+            // Constants
+            const g = 9.81;
+            const rho_air = 1.225;
+            const R = 8.314;
+
+            // Conversion factors
+            const seconds_per_hour = 3600;
+            const meters_to_millimeters = 1000;
+
+            // Convert units to SI units
+            const oil_flow_rate_m3_s = oil_flow_rate / seconds_per_hour;
+            const water_flow_rate_m3_s = water_flow_rate / seconds_per_hour;
+            const pipe_diameter_m = pipe_diameter / meters_to_millimeters;
+
+            // Convert angle to radians
+            const flow_angle_rad = Math.radians(flow_angle);
+
+            // Calculate gas density using the ideal gas law
+            const gas_density = (gas_specific_gravity * rho_air) / (R * current_temperature);
+
+            // Calculate liquid densities
+            const oil_density = oil_gravity * 1000;
+            const water_density = water_gravity * 1000;
+
+            // Calculate superficial velocities
+            const A = Math.PI * Math.pow((pipe_diameter_m / 2), 2);
+            const V_so = oil_flow_rate_m3_s / A;
+            const V_sw = water_flow_rate_m3_s / A;
+            const V_sg = (gas_oil_ratio * oil_flow_rate_m3_s) / A;
+
+            // Calculate mixture density
+            const mixture_density = (oil_density * V_so + water_density * V_sw + gas_density * V_sg) / (V_so + V_sw + V_sg);
+
+            // Calculate mixed fluid velocity
+            const mixed_fluid_velocity = V_so + V_sw + V_sg;
+
+            // Calculate hydrostatic pressure drop
+            const delta_P_hydro = mixture_density * g * pipe_length * Math.sin(flow_angle_rad);
+
+            // Calculate Reynolds number
+            const Re = calculateReynoldsNumber(mixture_density, mixed_fluid_velocity, pipe_diameter_m, oil_viscosity);
+
+            // Calculate friction factor
+            const friction_factor = calculateFrictionFactor(Re, roughness, pipe_diameter_m);
+
+            // Calculate frictional pressure drop
+            const delta_P_friction = friction_factor * (pipe_length / pipe_diameter_m) * (0.5 * mixture_density * Math.pow(mixed_fluid_velocity, 2));
+
+            // Total pressure drop
+            const total_pressure_drop = delta_P_hydro + delta_P_friction;
+
+            document.getElementById('output').innerHTML = `
+                <h2>Results</h2>
+                <p>Mixed Density: ${mixture_density.toFixed(2)} kg/m³</p>
+                <p>Mixed Fluid Velocity: ${mixed_fluid_velocity.toFixed(2)} m/s</p>
+                <p>Pressure Drop: ${total_pressure_drop.toFixed(2)} Pa</p>
+            `;
+        }
+
+        Math.radians = function(degrees) {
+            return degrees * Math.PI / 180;
+        };
+    </script>
+</body>
+</html>
